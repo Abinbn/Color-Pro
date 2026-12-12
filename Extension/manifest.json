@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Color Picker Pro",
-  "short_name": "ColorPicker",
-  "version": "2.0.0",
-  "description": "Pick colors from web pages, convert HEX/RGB/HSL, and build custom palettes easily. A sleek offline tool for developers.",
-  "homepage_url": "https://github.com/Abinbn",
-  "permissions": ["storage", "clipboardWrite", "scripting", "activeTab", "tabs"],
+  "name": "Pixidrop: Color Picker & Eyedropper",
+  "short_name": "Pixidrop",
+  "version": "2.1.0",
+  "description": "Pick any color from your screen in one click, convert HEX/RGB/HSL, extract a site's full palette and export it as CSS variables or a Tailwind config. Privacy-first, offline, no tracking.",
+  "homepage_url": "https://github.com/Abinbn/Color-Pro",
+  "permissions": ["storage", "scripting", "activeTab"],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Color Picker Pro",
+    "default_title": "Pixidrop — Color Picker & Eyedropper",
     "default_icon": {
       "16": "icon.png",
       "48": "icon.png",
@@ -26,10 +26,10 @@
   "commands": {
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+Shift+P",
-        "mac": "Command+Shift+P"
+        "default": "Alt+Shift+C",
+        "mac": "Command+Shift+C"
       },
-      "description": "Open Color Picker Pro"
+      "description": "Open Pixidrop"
     },
     "copy-last-color": {
       "suggested_key": {
@@ -43,7 +43,7 @@
         "default": "Ctrl+Shift+E",
         "mac": "Command+Shift+E"
       },
-      "description": "Activate eyedropper on current page"
+      "description": "Pick a color from the page and copy it"
     }
   }
 }

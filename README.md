@@ -1,17 +1,11 @@
-# 🎨 Color Picker Pro
+# 🎨 Pixidrop
 
-> A sleek, powerful Chrome extension for designers and developers — pick any color, convert formats, manage palettes, and float a draggable swatch widget on any page.
+> A sleek, powerful Chrome extension for designers and developers — pick any color, extract full page palettes, export to CSS/Tailwind, and check WCAG contrast.
 
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/placeholder?label=Chrome%20Web%20Store&logo=google-chrome&logoColor=white&color=6c63ff)](https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/users/impebaenajlpnpclnbmkckdibikelgfk?label=Chrome%20Web%20Store&logo=google-chrome&logoColor=white&color=6c63ff)](https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](manifest.json)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](Extension/manifest.json)
 ![Website](https://img.shields.io/website?url=https%3A%2F%2Fabinbn.github.io%2FColor-Pro)
-
-
-
-
-
-
 
 ---
 
@@ -19,12 +13,12 @@
 
 | Feature | Description |
 |---|---|
-| 🎨 **Color Picker** | Click the preview strip to open the native OS color picker |
-| 💉 **EyeDropper** | Sample any color on your screen (Chrome 95+ only) |
+| 💉 **EyeDropper** | Sample any color on your screen with one click or via `Alt+Shift+C` |
+| 📋 **Page Palette Export** | Extract every color a webpage uses and export as CSS vars or Tailwind config |
+| ⚖️ **Contrast Checker** | Check WCAG 2.1 compliance for text and background combinations |
 | 🔄 **Format Switcher** | Instantly switch between HEX, RGB, and HSL |
-| 📋 **One-click Copy** | Copy button turns to ✓ with visual + toast feedback |
 | 🕐 **Color History** | Last 10 (configurable) colors, individually deletable |
-| 🎨 **Custom Palettes** | Create named palettes, add current color, delete swatches |
+| 🎨 **Custom Palettes** | Create named palettes and add your favorite colors |
 | 📌 **Float on Page** | Pin a draggable mini-swatch widget to any webpage |
 | 🗜️ **Minimize Mode** | Collapse the popup to just the header bar |
 | ⚙️ **Settings** | Default format, history limit, auto-copy, toast toggle |
@@ -35,19 +29,19 @@
 ## 📦 Installation
 
 ### From Chrome Web Store *(recommended)*
-1. Visit [Color Picker Pro on Chrome Web Store](https://chrome.google.com/webstore)
+1. Visit [Pixidrop on the Chrome Web Store](https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk)
 2. Click **Add to Chrome**
-3. Click the puzzle icon in the toolbar → pin **Color Picker Pro**
+3. Click the puzzle icon in the toolbar → pin **Pixidrop**
 
 ### Developer Mode (from source)
 1. Clone this repository:
    ```bash
-   git clone https://github.com/abinbn/color-picker-pro.git
-   cd color-picker-pro
+   git clone https://github.com/Abinbn/Color-Pro.git
+   cd Color-Pro
    ```
 2. Open Chrome and navigate to `chrome://extensions`
 3. Toggle **Developer mode** (top-right)
-4. Click **Load unpacked** → select the `color-picker-pro` folder
+4. Click **Load unpacked** → select the `Extension` folder
 5. The extension icon appears in your toolbar
 
 ---
@@ -74,6 +68,16 @@
 - Type a name and click **Create** to snapshot current history into a palette
 - Click **+** on any palette card to add the **current** color to that palette
 - Click **🗑** to delete a palette
+
+### Page Palette & Export
+- Expand the **Page Palette** section
+- Click **Extract from this page** to grab all colors currently in use by the site
+- Click **CSS vars** or **Tailwind** to copy the extracted palette in your format of choice
+
+### Contrast Checker
+- Expand the **Contrast Checker** section
+- Pick a foreground text color and a background color
+- See real-time WCAG compliance (AA, AAA, Large Text) and contrast ratio
 
 ### Floating Widget
 - Click the **↗ float** button in the header
@@ -104,14 +108,17 @@ Open settings via the **⚙ gear** icon:
 ## 🏗️ Project Structure
 
 ```
-color-picker-pro/
-├── manifest.json       Chrome Extension manifest (v3)
-├── popup.html          Extension popup UI
-├── popup.css           Styles (design tokens, dark theme)
-├── popup.js            All extension logic
-├── background.js       Service worker (placeholder)
-├── icon.png            Extension icon
-└── README.md           This file
+Color-Pro/
+├── Extension/
+│   ├── manifest.json       Chrome Extension manifest (v3)
+│   ├── popup.html          Extension popup UI
+│   ├── popup.css           Styles (design tokens, dark theme)
+│   ├── popup.js            All extension logic
+│   ├── background.js       Service worker
+│   └── icon.png            Extension icon
+├── index.html              Website homepage
+├── style.css               Website styles
+└── script.js               Website logic
 ```
 
 ---
@@ -146,10 +153,10 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 
 ## 👨‍💻 Developer
 
-**Abinbn** — [VAW Technologies](https://VAW Technologies.in)
+**Abinbn** — [VAW Technologies](https://vawtech.in/)
 
-- 🌐 Website: [VAW Technologies.in/colorpicker](https://VAW Technologies.in/colorpicker)
-- 💼 GitHub: [@abinbn](https://github.com/abinbn)
+- 🌐 Website: [vawtech.in/colorpicker](https://vawtech.in/colorpicker)
+- 💼 GitHub: [@Abinbn](https://github.com/Abinbn)
 
 ---
 

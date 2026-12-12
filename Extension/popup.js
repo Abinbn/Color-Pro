@@ -1,8 +1,10 @@
 /* ─────────────────────────────────────────────────────
-   Color Picker Pro — popup.js
+   Pixidrop — popup.js
    Storage: chrome.storage.local  |  No localStorage
 ───────────────────────────────────────────────────── */
 'use strict';
+
+const STORE_URL = 'https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk';
 
 // ══════════════════════════════════════════════════
 //  STATE
@@ -10,6 +12,8 @@
 let currentHex    = '#FFFFFF';
 let currentFormat = 'hex';
 let MAX_HISTORY   = 10;
+let codeDirty     = false;   // true when the user edited the text box
+let pageColors    = [];      // last extracted page palette (for export)
 
 const DEFAULT_SETTINGS = {
     defaultFormat: 'hex',
@@ -34,18 +38,30 @@ const colorPreview      = document.getElementById('colorPreview');
 const eyedropperBtn     = document.getElementById('eyedropperBtn');
 const clearHistoryBtn   = document.getElementById('clearHistoryBtn');
 const floatBtn          = document.getElementById('floatBtn');
-const collapseBtn       = document.getElementById('collapseBtn');
-const collapseIcon      = document.getElementById('collapseIcon');
-const settingsBtn       = document.getElementById('settingsBtn');
-const mainView          = document.getElementById('mainView');
-const settingsView      = document.getElementById('settingsView');
-const backBtn           = document.getElementById('backBtn');
-const historyLimitSel   = document.getElementById('historyLimitSel');
-const autoCopyToggle    = document.getElementById('autoCopyToggle');
-const confirmCopyToggle = document.getElementById('confirmCopyToggle');
-const shortcutsList     = document.getElementById('shortcutsList');
-const editShortcutsBtn  = document.getElementById('editShortcutsBtn');
-const formatBtns        = document.querySelectorAll('.format-btn');
+const collapseBtn        = document.getElementById('collapseBtn');
+const collapseIcon       = document.getElementById('collapseIcon');
+const settingsBtn        = document.getElementById('settingsBtn');
+const mainView           = document.getElementById('mainView');
+const settingsView       = document.getElementById('settingsView');
+const backBtn            = document.getElementById('backBtn');
+const historyLimitSel    = document.getElementById('historyLimitSel');
+const autoCopyToggle     = document.getElementById('autoCopyToggle');
+const confirmCopyToggle  = document.getElementById('confirmCopyToggle');
+const shortcutsList      = document.getElementById('shortcutsList');
+const editShortcutsBtn   = document.getElementById('editShortcutsBtn');
+const formatBtns         = document.querySelectorAll('.format-btn');
+
+// New: page palette + contrast + review prompt
+const extractPageBtn     = document.getElementById('extractPageBtn');
+const pagePaletteGrid    = document.getElementById('pagePaletteGrid');
+const pagePaletteEmpty   = document.getElementById('pagePaletteEmpty');
+const pageExportRow      = document.getElementById('pageExportRow');
+const contrastFg         = document.getElementById('contrastFg');
+const contrastBg         = document.getElementById('contrastBg');
+const contrastResult     = document.getElementById('contrastResult');
+const reviewPrompt       = document.getElementById('reviewPrompt');
+const reviewLink         = document.getElementById('reviewLink');
+const reviewDismiss      = document.getElementById('reviewDismiss');
 
 // ══════════════════════════════════════════════════
 //  INLINE SVG ICONS
@@ -64,9 +80,7 @@ const SVG_PLUS = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13"
 </svg>`;
 
 const SVG_TRASH = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-  <polyline points="3 6 5 6 21 6"/>
-  <path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-  <path d="M9 6V4h6v2"/>
+  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
 </svg>`;
 
 const SVG_COMPRESS = `<polyline points="4 14 10 14 10 20"/>
@@ -120,13 +134,13 @@ function hexToHsl(hex) {
     return `hsl(${Math.round(h*360)}, ${Math.round(s*100)}%, ${Math.round(l*100)}%)`;
 }
 function rgbToHex(rgb) {
-    const m = rgb.match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/i);
+    const m = rgb.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
     if (!m) return null;
     const h = n => parseInt(n).toString(16).padStart(2,'0');
     return `#${h(m[1])}${h(m[2])}${h(m[3])}`.toUpperCase();
 }
 function hslToHex(hsl) {
-    const m = hsl.match(/hsl\(\s*(\d+),\s*(\d+)%,\s*(\d+)%\s*\)/i);
+    const m = hsl.match(/hsl\(\s*(\d+),?\s*(\d+)%,?\s*(\d+)%/i);
     if (!m) return null;
     let h=parseInt(m[1])/360, s=parseInt(m[2])/100, l=parseInt(m[3])/100, r, g, b;
     if (s === 0) { r=g=b=l; }
@@ -142,11 +156,11 @@ function formatted(hex, fmt) {
     switch(fmt) { case 'rgb': return hexToRgb(hex); case 'hsl': return hexToHsl(hex); default: return hex.toUpperCase(); }
 }
 function parseToHex(v) {
-    v = v.trim();
+    v = (v || '').trim();
     if (/^#[0-9A-Fa-f]{6}$/.test(v)) return v.toUpperCase();
     if (/^#[0-9A-Fa-f]{3}$/.test(v)) { const [,a,b,c]=v; return `#${a}${a}${b}${b}${c}${c}`.toUpperCase(); }
-    if (/^rgb\(/i.test(v))  return rgbToHex(v);
-    if (/^hsl\(/i.test(v))  return hslToHex(v);
+    if (/^rgb/i.test(v))  return rgbToHex(v);
+    if (/^hsl/i.test(v))  return hslToHex(v);
     return null;
 }
 
@@ -164,21 +178,24 @@ function applySettings() {
     formatBtns.forEach(b => b.classList.toggle('active', b.dataset.format === settings.defaultFormat));
     const radio = document.querySelector(`input[name="defFmt"][value="${settings.defaultFormat}"]`);
     if (radio) radio.checked = true;
-    historyLimitSel.value       = settings.historyLimit;
-    autoCopyToggle.checked      = settings.autoCopy;
-    confirmCopyToggle.checked   = settings.confirmCopy;
+    historyLimitSel.value     = settings.historyLimit;
+    autoCopyToggle.checked    = settings.autoCopy;
+    confirmCopyToggle.checked = settings.confirmCopy;
 }
 async function saveSettings() { await stSet({ userSettings: settings }); }
 
 // ══════════════════════════════════════════════════
 //  DISPLAY
 // ══════════════════════════════════════════════════
-function updateDisplay(hex) {
+function updateDisplay(hex, { save = true } = {}) {
     currentHex = hex.toUpperCase();
     colorInput.value = currentHex;
     colorPreview.style.backgroundColor = currentHex;
     colorCodeInput.value = formatted(currentHex, currentFormat);
+    codeDirty = false;                       // programmatic value is canonical
+    if (save) saveLastColor(currentHex);
 }
+async function saveLastColor(hex) { await stSet({ lastColor: hex }); }
 
 // ══════════════════════════════════════════════════
 //  FORMAT SWITCHER
@@ -189,6 +206,7 @@ formatBtns.forEach(btn => {
         btn.classList.add('active');
         currentFormat = btn.dataset.format;
         colorCodeInput.value = formatted(currentHex, currentFormat);
+        codeDirty = false;
         settings.defaultFormat = currentFormat;
         saveSettings();
     });
@@ -218,27 +236,46 @@ copyColorBtn.addEventListener('click', doCopy);
 
 // ══════════════════════════════════════════════════
 //  NATIVE COLOR PICKER
+//  - 'input'  → live preview only (no history spam)
+//  - 'change' → commit: save to history + optional auto-copy
 // ══════════════════════════════════════════════════
-colorInput.addEventListener('input', async e => {
+colorInput.addEventListener('input', e => {
+    updateDisplay(e.target.value.toUpperCase());
+});
+colorInput.addEventListener('change', async e => {
     const hex = e.target.value.toUpperCase();
     updateDisplay(hex);
     if (settings.autoCopy) navigator.clipboard.writeText(formatted(hex, currentFormat));
     await addToHistory(hex);
+    countPick();
 });
 
 // ══════════════════════════════════════════════════
 //  TEXT INPUT
+//  Only re-parse if the user actually edited the text.
+//  This prevents the HSL rounding round-trip from mutating
+//  the color when you simply Tab/click out of the box.
 // ══════════════════════════════════════════════════
+colorCodeInput.addEventListener('input', () => { codeDirty = true; });
+
 colorCodeInput.addEventListener('keydown', async e => {
     if (e.key !== 'Enter') return;
     const hex = parseToHex(colorCodeInput.value);
-    if (hex) { updateDisplay(hex); await addToHistory(hex); }
+    if (hex) { updateDisplay(hex); await addToHistory(hex); countPick(); }
     else      { showToast('Invalid color format', 'error'); }
+    codeDirty = false;
 });
+
 colorCodeInput.addEventListener('blur', () => {
-    const hex = parseToHex(colorCodeInput.value);
-    if (hex) updateDisplay(hex);
-    else     colorCodeInput.value = formatted(currentHex, currentFormat);
+    if (codeDirty) {
+        const hex = parseToHex(colorCodeInput.value);
+        if (hex) { updateDisplay(hex); addToHistory(hex); countPick(); }
+        else      colorCodeInput.value = formatted(currentHex, currentFormat);
+    } else {
+        // Not edited — just restore the canonical formatted value
+        colorCodeInput.value = formatted(currentHex, currentFormat);
+    }
+    codeDirty = false;
 });
 
 // ══════════════════════════════════════════════════
@@ -246,16 +283,17 @@ colorCodeInput.addEventListener('blur', () => {
 // ══════════════════════════════════════════════════
 if (window.EyeDropper) {
     eyedropperBtn.style.display = 'flex';
-    eyedropperBtn.addEventListener('click', activateEyeDropper);
+    eyedropperBtn.addEventListener('click', () => activateEyeDropper(false));
 }
-async function activateEyeDropper() {
+async function activateEyeDropper(forceCopy = false) {
     try {
         const result = await new EyeDropper().open();
         const hex = result.sRGBHex.toUpperCase();
         updateDisplay(hex);
-        if (settings.autoCopy) navigator.clipboard.writeText(formatted(hex, currentFormat));
+        if (forceCopy || settings.autoCopy) navigator.clipboard.writeText(formatted(hex, currentFormat));
         await addToHistory(hex);
-        showToast(`Picked: ${hex}`);
+        countPick();
+        showToast(forceCopy ? `Picked & copied: ${hex}` : `Picked: ${hex}`);
     } catch(_) { /* cancelled */ }
 }
 
@@ -396,6 +434,189 @@ function buildPaletteCard(name, colors) {
 }
 
 // ══════════════════════════════════════════════════
+//  PAGE PALETTE — extract + export
+// ══════════════════════════════════════════════════
+extractPageBtn.addEventListener('click', extractPagePalette);
+
+async function extractPagePalette() {
+    extractPageBtn.disabled = true;
+    extractPageBtn.textContent = 'Extracting…';
+    try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (!tab) throw new Error('no tab');
+        const results = await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: extractColorsInPage
+        });
+        const colors = (results && results[0] && results[0].result) || [];
+        pageColors = colors;
+        renderPagePalette(colors);
+    } catch (err) {
+        console.error('Page palette extraction failed:', err);
+        pagePaletteEmpty.hidden = false;
+        pagePaletteEmpty.textContent = 'Could not read this page (try a normal web page).';
+        pageExportRow.hidden = true;
+        showToast('Extraction failed', 'error');
+    } finally {
+        extractPageBtn.disabled = false;
+        extractPageBtn.textContent = 'Extract from this page';
+    }
+}
+
+function renderPagePalette(colors) {
+    pagePaletteGrid.innerHTML = '';
+    if (!colors.length) {
+        pagePaletteEmpty.hidden = false;
+        pagePaletteEmpty.textContent = 'No colors found on this page.';
+        pageExportRow.hidden = true;
+        return;
+    }
+    pagePaletteEmpty.hidden = true;
+    pageExportRow.hidden = false;
+    colors.forEach(color => {
+        const sw = document.createElement('div');
+        sw.className = 'palette-swatch';
+        sw.style.backgroundColor = color;
+        sw.title = `Click to copy ${color}`;
+        sw.addEventListener('click', () => {
+            navigator.clipboard.writeText(color).then(() => showToast(`Copied ${color}`));
+        });
+        pagePaletteGrid.appendChild(sw);
+    });
+}
+
+// Builds an export string for the given format from pageColors.
+function buildExport(kind) {
+    const cols = pageColors;
+    if (!cols.length) return '';
+    if (kind === 'css') {
+        const lines = cols.map((c, i) => `  --color-${i + 1}: ${c};`).join('\n');
+        return `:root {\n${lines}\n}`;
+    }
+    if (kind === 'tailwind') {
+        const lines = cols.map((c, i) => `        'color-${i + 1}': '${c}',`).join('\n');
+        return `// tailwind.config.js\nmodule.exports = {\n  theme: {\n    extend: {\n      colors: {\n${lines}\n      }\n    }\n  }\n};`;
+    }
+    if (kind === 'json') {
+        return JSON.stringify(cols, null, 2);
+    }
+    if (kind === 'copy') {
+        return cols.join(', ');
+    }
+    return '';
+}
+
+pageExportRow.addEventListener('click', e => {
+    const btn = e.target.closest('[data-export]');
+    if (!btn) return;
+    const kind = btn.dataset.export;
+    const text = buildExport(kind);
+    if (!text) { showToast('Extract a palette first', 'error'); return; }
+    navigator.clipboard.writeText(text).then(() => {
+        const labels = { css: 'CSS variables', tailwind: 'Tailwind config', json: 'JSON', copy: 'all colors' };
+        showToast(`Copied ${labels[kind] || 'palette'}`);
+    });
+});
+
+// Runs INSIDE the page (no closure over popup scope).
+function extractColorsInPage() {
+    function toHex(c) {
+        if (!c) return null;
+        c = c.trim();
+        if (c.startsWith('#')) {
+            if (/^#([0-9a-f]{6})$/i.test(c)) return c.toUpperCase();
+            if (/^#([0-9a-f]{3})$/i.test(c)) {
+                return '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3].toUpperCase();
+            }
+            return null;
+        }
+        const m = c.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+        if (m) {
+            const h = n => parseInt(n).toString(16).padStart(2, '0');
+            return `#${h(m[1])}${h(m[2])}${h(m[3])}`.toUpperCase();
+        }
+        return null;
+    }
+    const freq = {};
+    const props = ['color', 'backgroundColor', 'borderTopColor', 'borderBottomColor',
+                   'borderLeftColor', 'borderRightColor', 'outlineColor', 'fill', 'stroke'];
+    const els = document.querySelectorAll('*');
+    const cap = Math.min(els.length, 1500);
+    for (let i = 0; i < cap; i++) {
+        const cs = getComputedStyle(els[i]);
+        for (const p of props) {
+            const v = cs.getPropertyValue(p);
+            if (!v || v === 'rgba(0, 0, 0, 0)' || v === 'transparent') continue;
+            const hex = toHex(v);
+            if (hex) freq[hex] = (freq[hex] || 0) + 1;
+        }
+    }
+    // CSS custom properties on :root
+    const rootCs = getComputedStyle(document.documentElement);
+    for (const name of rootCs) {
+        if (name.startsWith('--')) {
+            const hex = toHex(rootCs.getPropertyValue(name).trim());
+            if (hex) freq[hex] = (freq[hex] || 0) + 1;
+        }
+    }
+    return Object.entries(freq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 30)
+        .map(e => e[0]);
+}
+
+// ══════════════════════════════════════════════════
+//  CONTRAST CHECKER (WCAG)
+// ══════════════════════════════════════════════════
+function relativeLuminance(hex) {
+    const r = parseInt(hex.slice(1,3),16) / 255;
+    const g = parseInt(hex.slice(3,5),16) / 255;
+    const b = parseInt(hex.slice(5,7),16) / 255;
+    const lin = c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+function contrastRatio(a, b) {
+    const la = relativeLuminance(a), lb = relativeLuminance(b);
+    const hi = Math.max(la, lb), lo = Math.min(la, lb);
+    return (hi + 0.05) / (lo + 0.05);
+}
+function updateContrast() {
+    const ratio = contrastRatio(contrastFg.value, contrastBg.value);
+    const r = ratio.toFixed(2);
+    const aa  = ratio >= 4.5 ? '✓ AA' : '✗ AA';
+    const aaa = ratio >= 7   ? '✓ AAA' : '✗ AAA';
+    const largeAA = ratio >= 3 ? '✓ Large AA' : '✗ Large AA';
+    contrastResult.innerHTML =
+        `<span class="ratio">${r}:1</span>` +
+        `<span class="badges"><b class="${ratio>=4.5?'pass':'fail'}">${aa}</b>` +
+        `<b class="${ratio>=7?'pass':'fail'}">${aaa}</b>` +
+        `<b class="${ratio>=3?'pass':'fail'}">${largeAA}</b></span>`;
+}
+contrastFg.addEventListener('input', updateContrast);
+contrastBg.addEventListener('input', updateContrast);
+
+// ══════════════════════════════════════════════════
+//  REVIEW PROMPT
+//  After ~10 successful picks, ask (once) for a review.
+// ══════════════════════════════════════════════════
+const REVIEW_THRESHOLD = 10;
+async function countPick() {
+    const { pickCount = 0, reviewPromptDismissed = false } = await stGet(['pickCount', 'reviewPromptDismissed']);
+    const next = pickCount + 1;
+    await stSet({ pickCount: next });
+    if (next >= REVIEW_THRESHOLD && !reviewPromptDismissed) {
+        reviewPrompt.hidden = false;
+    }
+}
+function dismissReview() {
+    reviewPrompt.hidden = true;
+    stSet({ reviewPromptDismissed: true });
+}
+reviewDismiss.addEventListener('click', dismissReview);
+reviewLink.addEventListener('click', () => { dismissReview(); });
+reviewLink.href = STORE_URL;
+
+// ══════════════════════════════════════════════════
 //  COLLAPSIBLE SECTIONS
 // ══════════════════════════════════════════════════
 document.querySelectorAll('.cp-section-header').forEach(header => {
@@ -441,6 +662,7 @@ document.querySelectorAll('input[name="defFmt"]').forEach(radio => {
         currentFormat          = radio.value;
         formatBtns.forEach(b => b.classList.toggle('active', b.dataset.format === radio.value));
         colorCodeInput.value   = formatted(currentHex, currentFormat);
+        codeDirty = false;
         saveSettings();
     });
 });
@@ -459,9 +681,9 @@ async function loadShortcuts() {
         shortcutsList.innerHTML = '';
 
         const friendlyNames = {
-            '_execute_action': 'Open Color Picker',
+            '_execute_action': 'Open Pixidrop',
             'copy-last-color': 'Copy last color',
-            'activate-eyedropper': 'Activate eyedropper'
+            'activate-eyedropper': 'Pick & copy color'
         };
 
         commands.forEach(cmd => {
@@ -476,7 +698,6 @@ async function loadShortcuts() {
             keyWrap.className = 'shortcut-key';
 
             if (cmd.shortcut) {
-                // Split "Ctrl+Shift+P" into individual key badges
                 cmd.shortcut.split('+').forEach(key => {
                     const badge = document.createElement('span');
                     badge.className   = 'key-badge';
@@ -511,21 +732,13 @@ document.querySelectorAll('.ext-link').forEach(link => {
 
 // ══════════════════════════════════════════════════
 //  FLOAT WIDGET ON PAGE
+//  activeTab (granted by the toolbar click that opened
+//  this popup) lets us inject without the `tabs` perm.
 // ══════════════════════════════════════════════════
 floatBtn.addEventListener('click', async () => {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        // Guard: tab may be undefined, or url may be restricted
-        const tabUrl = tab?.url ?? '';
-        if (!tab || !tabUrl ||
-            tabUrl.startsWith('chrome://') ||
-            tabUrl.startsWith('chrome-extension://') ||
-            tabUrl.startsWith('about:') ||
-            tabUrl.startsWith('edge://') ||
-            tabUrl.startsWith('brave://')) {
-            showToast("Can't inject on this page type", 'error');
-            return;
-        }
+        if (!tab) { showToast("Can't find the active tab", 'error'); return; }
         await chrome.scripting.executeScript({
             target: { tabId: tab.id },
             func:   _floatWidgetFn,
@@ -576,7 +789,7 @@ function _floatWidgetFn(hex, displayValue) {
       </style>
       <div class="w">
         <div class="drag" id="drag">
-          <span class="dtitle">Color Picker</span>
+          <span class="dtitle">Pixidrop</span>
           <button class="close" id="cls">×</button>
         </div>
         <div class="strip" id="cp-strip"></div>
@@ -614,6 +827,18 @@ function _floatWidgetFn(hex, displayValue) {
 }
 
 // ══════════════════════════════════════════════════
+//  COMMAND-DRIVEN EYEDROPPER ("pick in one step")
+//  The background sets autoEyedropper and opens this popup,
+//  which gives us a real user gesture for the EyeDropper.
+// ══════════════════════════════════════════════════
+chrome.runtime.onMessage.addListener(msg => {
+    if (msg && msg.type === 'activate-eyedropper') {
+        stSet({ autoEyedropper: false });
+        activateEyeDropper(true);
+    }
+});
+
+// ══════════════════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async () => {
@@ -621,6 +846,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     collapseIcon.innerHTML = SVG_COMPRESS;
 
     await loadSettings();
-    updateDisplay(currentHex);
+
+    // Restore last color so the popup never opens on white again.
+    const { lastColor } = await stGet('lastColor');
+    updateDisplay(lastColor || currentHex, { save: false });
+
     await Promise.all([loadHistory(), loadPalettes(), loadShortcuts()]);
+    updateContrast();
+
+    // If opened by the "pick in one step" shortcut, auto-start the eyedropper.
+    const { autoEyedropper = false } = await stGet('autoEyedropper');
+    if (autoEyedropper && window.EyeDropper) {
+        await stSet({ autoEyedropper: false });
+        activateEyeDropper(true);
+    }
 });

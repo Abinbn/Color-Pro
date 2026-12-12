@@ -1,30 +1,68 @@
-// background.js — Color Picker Pro service worker
+// background.js — Pixidrop service worker (Manifest V3)
+// No dependencies, no tracking, no offscreen document required.
+//
+// Both keyboard commands use chrome.scripting.executeScript, which is allowed
+// by the `activeTab` permission that Chrome grants for commands API shortcuts.
+// This means we can copy to the page's clipboard and run the native EyeDropper
+// without the scary `tabs` or `clipboardWrite` permissions.
 
-// Handle keyboard commands
+// ── Badge helper ───────────────────────────────────────────────
+function flashBadge(text, color) {
+    chrome.action.setBadgeText({ text });
+    chrome.action.setBadgeBackgroundColor({ color });
+    setTimeout(() => chrome.action.setBadgeText({ text: '' }), 1600);
+}
+
+// ── Active tab resolver ────────────────────────────────────────
+async function getActiveTab() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab;
+}
+
+// ── copy-last-color ────────────────────────────────────────────
+// Copies the most recent color from history straight into the page
+// clipboard via an injected function. Shows real success/failure.
+async function copyLastColor() {
+    const { colorHistory = [] } = await chrome.storage.local.get('colorHistory');
+    if (!colorHistory.length) {
+        flashBadge('!', '#ef4444');
+        return;
+    }
+    const color = colorHistory[0];
+    const tab = await getActiveTab();
+    if (!tab) {
+        flashBadge('!', '#ef4444');
+        return;
+    }
+    try {
+        await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            func: async (c) => { await navigator.clipboard.writeText(c); },
+            args: [color]
+        });
+        flashBadge('✓', '#22c55e');
+    } catch (_) {
+        // Restricted page (chrome://, the Web Store, etc.)
+        flashBadge('!', '#ef4444');
+    }
+}
+
+// ── activate-eyedropper ────────────────────────────────────────
+// Opens the popup (which receives a real user gesture from the
+// keyboard shortcut) and flags it to auto-start the EyeDropper and
+// copy the result — i.e. "pick in one step".
+async function pickFromPage() {
+    await chrome.storage.local.set({ autoEyedropper: true });
+    try { await chrome.action.openPopup(); } catch (_) { /* already open */ }
+    // If the popup is already open, tell it directly.
+    try { await chrome.runtime.sendMessage({ type: 'activate-eyedropper' }); } catch (_) {}
+}
+
+// ── Command router ────────────────────────────────────────────
 chrome.commands.onCommand.addListener(async (command) => {
     if (command === 'copy-last-color') {
-        // Copy the most recent color from history to clipboard
-        // Uses the Offscreen API to write to clipboard from background
-        const { colorHistory = [] } = await chrome.storage.local.get('colorHistory');
-        if (colorHistory.length === 0) return;
-
-        const color = colorHistory[0];
-
-        // Try offscreen clipboard approach (Chrome 116+)
-        try {
-            await chrome.offscreen?.createDocument?.({
-                url: 'offscreen.html',
-                reasons: ['CLIPBOARD'],
-                justification: 'Copy color to clipboard via keyboard shortcut'
-            });
-        } catch(_) { /* already exists or not supported */ }
-
-        // Fallback: store in a "pending copy" slot for popup to pick up
-        await chrome.storage.local.set({ pendingCopy: color });
-
-        // Notify via badge briefly
-        chrome.action.setBadgeText({ text: '✓' });
-        chrome.action.setBadgeBackgroundColor({ color: '#22c55e' });
-        setTimeout(() => chrome.action.setBadgeText({ text: '' }), 1500);
+        await copyLastColor();
+    } else if (command === 'activate-eyedropper') {
+        await pickFromPage();
     }
 });
