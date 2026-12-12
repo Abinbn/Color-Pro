@@ -2,13 +2,22 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Color Picker Pro</title>
+    <title>Pixidrop — Color Picker & Eyedropper</title>
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
 
 <!-- ── Toast ── -->
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- ── Review prompt (shown after ~10 picks) ── -->
+<div id="reviewPrompt" class="review-prompt" hidden>
+    <p>Enjoying Pixidrop? A quick review helps a lot 🙏</p>
+    <div class="review-actions">
+        <a id="reviewLink" class="primary-btn sm" target="_blank" rel="noopener">Leave a review</a>
+        <button id="reviewDismiss" class="text-btn">Not now</button>
+    </div>
+</div>
 
 <!-- ══════════════════════════════════════════════
      MAIN VIEW
@@ -21,7 +30,7 @@
                 <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
                 <circle cx="12" cy="12" r="4" fill="currentColor"/>
             </svg>
-            Color Picker
+            Pixidrop
         </h1>
         <div class="header-btns">
             <!-- EyeDropper (Material "colorize" icon) -->
@@ -109,6 +118,49 @@
                     </button>
                 </div>
                 <div id="customPalettes" class="custom-palettes"></div>
+            </div>
+        </section>
+
+        <!-- Page Palette (collapsed by default) -->
+        <section class="cp-section" id="pagePaletteSection">
+            <div class="cp-section-header" role="button" tabindex="0" aria-expanded="false" aria-controls="pagePaletteBody">
+                <span class="cp-section-title">Page Palette</span>
+                <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"/>
+                </svg>
+            </div>
+            <div class="cp-section-body" id="pagePaletteBody" aria-hidden="true">
+                <p class="section-hint">Extract every color a page uses, then export it for your project.</p>
+                <button id="extractPageBtn" class="primary-btn full-btn">Extract from this page</button>
+                <div id="pagePaletteGrid" class="palette-grid page-palette-grid"></div>
+                <p id="pagePaletteEmpty" class="empty-state" hidden>No colors found on this page.</p>
+                <div class="export-row" id="pageExportRow" hidden>
+                    <button class="text-btn" data-export="css">CSS vars</button>
+                    <button class="text-btn" data-export="tailwind">Tailwind</button>
+                    <button class="text-btn" data-export="json">JSON</button>
+                    <button class="text-btn" data-export="copy">Copy all</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contrast Checker (collapsed by default) -->
+        <section class="cp-section" id="contrastSection">
+            <div class="cp-section-header" role="button" tabindex="0" aria-expanded="false" aria-controls="contrastBody">
+                <span class="cp-section-title">Contrast Checker</span>
+                <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"/>
+                </svg>
+            </div>
+            <div class="cp-section-body" id="contrastBody" aria-hidden="true">
+                <div class="contrast-inputs">
+                    <label class="contrast-field">Text
+                        <input type="color" id="contrastFg" value="#ffffff">
+                    </label>
+                    <label class="contrast-field">Background
+                        <input type="color" id="contrastBg" value="#1e1e38">
+                    </label>
+                </div>
+                <div class="contrast-result" id="contrastResult">—</div>
             </div>
         </section>
 
@@ -219,8 +271,8 @@
                     <circle cx="12" cy="12" r="2.5" fill="#fff"/>
                 </svg>
                 <div class="about-text">
-                    <span class="about-name">Color Picker Pro</span>
-                    <span class="about-meta">v2.0.0 · by Abinbn · VAW Technologies</span>
+                    <span class="about-name">Pixidrop</span>
+                    <span class="about-meta">v2.1.0 · by Abinbn · VAW Technologies</span>
                 </div>
             </div>
 
