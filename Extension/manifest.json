@@ -3,7 +3,7 @@
   "name": "Pixidrop: Color Picker & Eyedropper",
   "short_name": "Pixidrop",
   "version": "2.1.0",
-  "description": "Pick any color from your screen in one click, convert HEX/RGB/HSL, extract a site's full palette and export it as CSS variables or a Tailwind config. Privacy-first, offline, no tracking.",
+  "description": "Pick any color from your screen, extract site palettes, export as CSS/Tailwind, and check contrast. Offline & privacy-first.",
   "homepage_url": "https://github.com/Abinbn/Color-Pro",
   "permissions": ["storage", "scripting", "activeTab"],
   "action": {
