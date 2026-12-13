@@ -58,7 +58,16 @@ async function pickFromPage() {
     try { await chrome.runtime.sendMessage({ type: 'activate-eyedropper' }); } catch (_) {}
 }
 
-// ── Command router ────────────────────────────────────────────
+// ── Message listener for Float Widget ──────────────────────
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (msg && msg.type === 'float-picked' && msg.hex) {
+        chrome.storage.local.get(['colorHistory']).then(res => {
+            const history = res.colorHistory || [];
+            const updated = [msg.hex, ...history.filter(c => c !== msg.hex)].slice(0, 20); // 20 is safe
+            chrome.storage.local.set({ colorHistory: updated, lastColor: msg.hex });
+        });
+    }
+});
 chrome.commands.onCommand.addListener(async (command) => {
     if (command === 'copy-last-color') {
         await copyLastColor();

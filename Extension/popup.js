@@ -444,6 +444,9 @@ async function extractPagePalette() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (!tab) throw new Error('no tab');
+        if (tab.url && (tab.url.startsWith('chrome://') || tab.url.startsWith('edge://') || tab.url.startsWith('https://chromewebstore.google.com'))) {
+            throw new Error('restricted url');
+        }
         const results = await chrome.scripting.executeScript({
             target: { tabId: tab.id },
             func: extractColorsInPage
@@ -454,7 +457,11 @@ async function extractPagePalette() {
     } catch (err) {
         console.error('Page palette extraction failed:', err);
         pagePaletteEmpty.hidden = false;
-        pagePaletteEmpty.textContent = 'Could not read this page (try a normal web page).';
+        if (err.message === 'restricted url') {
+            pagePaletteEmpty.textContent = 'Browser security restricts extraction on this specific page.';
+        } else {
+            pagePaletteEmpty.textContent = 'Could not read this page (try a normal web page).';
+        }
         pageExportRow.hidden = true;
         showToast('Extraction failed', 'error');
     } finally {
@@ -543,22 +550,31 @@ function extractColorsInPage() {
     const els = document.querySelectorAll('*');
     const cap = Math.min(els.length, 1500);
     for (let i = 0; i < cap; i++) {
-        const cs = getComputedStyle(els[i]);
-        for (const p of props) {
-            const v = cs.getPropertyValue(p);
-            if (!v || v === 'rgba(0, 0, 0, 0)' || v === 'transparent') continue;
-            const hex = toHex(v);
-            if (hex) freq[hex] = (freq[hex] || 0) + 1;
+        try {
+            const cs = getComputedStyle(els[i]);
+            if (!cs) continue;
+            for (const p of props) {
+                const v = cs.getPropertyValue(p);
+                if (!v || v === 'rgba(0, 0, 0, 0)' || v === 'transparent') continue;
+                const hex = toHex(v);
+                if (hex) freq[hex] = (freq[hex] || 0) + 1;
+            }
+        } catch (e) {
+            // Ignore nodes that cause getComputedStyle to throw
         }
     }
     // CSS custom properties on :root
-    const rootCs = getComputedStyle(document.documentElement);
-    for (const name of rootCs) {
-        if (name.startsWith('--')) {
-            const hex = toHex(rootCs.getPropertyValue(name).trim());
-            if (hex) freq[hex] = (freq[hex] || 0) + 1;
+    try {
+        const rootCs = getComputedStyle(document.documentElement);
+        if (rootCs) {
+            for (const name of rootCs) {
+                if (name.startsWith('--')) {
+                    const hex = toHex(rootCs.getPropertyValue(name).trim());
+                    if (hex) freq[hex] = (freq[hex] || 0) + 1;
+                }
+            }
         }
-    }
+    } catch (e) {}
     return Object.entries(freq)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 30)
@@ -783,9 +799,9 @@ function _floatWidgetFn(hex, displayValue) {
         .strip{width:100%;height:50px;background:${hex};transition:background .3s;}
         .bottom{display:flex;align-items:center;gap:7px;padding:9px 10px;}
         .code{flex:1;font-family:monospace;font-weight:700;font-size:13px;color:#f1f5f9;background:none;border:none;outline:none;cursor:default;letter-spacing:.5px;}
-        .copy{width:28px;height:28px;background:#6c63ff;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s;}
-        .copy:hover{background:#5b53e8;}
-        .copy.ok{background:#22c55e;}
+        .action{width:28px;height:28px;background:#6c63ff;border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s;}
+        .action:hover{background:#5b53e8;}
+        .action.ok{background:#22c55e;}
       </style>
       <div class="w">
         <div class="drag" id="drag">
@@ -795,7 +811,12 @@ function _floatWidgetFn(hex, displayValue) {
         <div class="strip" id="cp-strip"></div>
         <div class="bottom">
           <div class="code" id="cp-code">${displayValue}</div>
-          <button class="copy" id="cpy" title="Copy">
+          <button class="action" id="pick" title="Pick color">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>
+            </svg>
+          </button>
+          <button class="action" id="cpy" title="Copy">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2"/>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -805,6 +826,27 @@ function _floatWidgetFn(hex, displayValue) {
       </div>`;
 
     shadow.getElementById('cls').addEventListener('click', () => host.remove());
+    
+    // Eyedropper API
+    const pickBtn = shadow.getElementById('pick');
+    if (!window.EyeDropper) { pickBtn.style.display = 'none'; }
+    pickBtn.addEventListener('click', async () => {
+        try {
+            const ed = new window.EyeDropper();
+            const res = await ed.open();
+            const pickedHex = res.sRGBHex.toUpperCase();
+            
+            // Update widget visually
+            shadow.getElementById('cp-strip').style.background = pickedHex;
+            shadow.getElementById('cp-code').textContent = pickedHex;
+            
+            // Send back to background/extension to update history
+            if (chrome && chrome.runtime) {
+                chrome.runtime.sendMessage({ type: 'float-picked', hex: pickedHex }).catch(()=>{});
+            }
+        } catch(e) { /* user cancelled or error */ }
+    });
+
     shadow.getElementById('cpy').addEventListener('click', function() {
         navigator.clipboard.writeText(shadow.getElementById('cp-code').textContent).then(() => {
             this.classList.add('ok'); this.textContent = '✓';
