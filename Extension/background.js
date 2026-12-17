@@ -59,12 +59,13 @@ async function pickFromPage() {
 }
 
 // ── Message listener for Float Widget ──────────────────────
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (msg && msg.type === 'float-picked' && msg.hex) {
+chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'float-picked' && typeof msg.hex === 'string') {
+        const picked = msg.hex.toLowerCase();
         chrome.storage.local.get(['colorHistory']).then(res => {
-            const history = res.colorHistory || [];
-            const updated = [msg.hex, ...history.filter(c => c !== msg.hex)].slice(0, 20); // 20 is safe
-            chrome.storage.local.set({ colorHistory: updated, lastColor: msg.hex });
+            const history = (res.colorHistory || []).map(c => String(c).toLowerCase());
+            const updated = [picked, ...history.filter(c => c !== picked)].slice(0, 20);
+            chrome.storage.local.set({ colorHistory: updated, lastColor: picked });
         });
     }
 });

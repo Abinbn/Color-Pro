@@ -3,92 +3,322 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pixidrop - Image Color Extractor</title>
-    <link rel="stylesheet" href="styles.css">
+    <meta name="description" content="Extract dominant color palettes from any image locally in your browser, pick colors with a spring-driven HSV picker, check WCAG contrast, and export CSS, Tailwind, JSON, or SVG.">
+    <title>Pixidrop, Image Palette Extractor and Color Picker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Host+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./Extension/color-picker.css">
+    <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-brand">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="#6c63ff" stroke-width="2"/>
-                <circle cx="12" cy="12" r="6" fill="#6c63ff"/>
-                <circle cx="12" cy="12" r="2.5" fill="#fff"/>
-            </svg>
-            Pixidrop
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="./" class="nav-brand" aria-label="Pixidrop home">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/>
+                    <circle cx="12" cy="12" r="3.5" fill="currentColor"/>
+                </svg>
+                <span>Pixidrop</span>
+            </a>
+            <nav class="nav-links" aria-label="Primary">
+                <a href="#extractor" id="navExtractorLink">Extractor</a>
+                <a href="#panels" class="nav-link-optional">Panels</a>
+                <a href="#shortcuts" class="nav-link-optional">Shortcuts</a>
+                <a href="https://github.com/Abinbn/Color-Pro" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk" class="nav-cta" target="_blank" rel="noopener">Add to Chrome</a>
+            </nav>
         </div>
-        <div class="nav-links">
-            <a href="https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk" class="primary-btn" target="_blank" style="color:white; text-decoration:none; margin-right: 15px;">Add to Chrome</a>
-            <a href="https://github.com/Abinbn/Color-Pro" target="_blank">GitHub</a>
-        </div>
-    </nav>
+    </header>
 
-    <main class="container">
-        <header class="hero">
-            <h1>Extract Colors from Any Image</h1>
-            <p>Upload an image to instantly analyze it pixel-by-pixel. We extract the dominant color palette in hierarchical order (most frequent colors first). Everything is processed locally in your browser.</p>
-        </header>
-
-        <section class="upload-section">
-            <div class="upload-area" id="uploadArea">
-                <input type="file" id="imageInput" accept="image/png, image/jpeg, image/webp" hidden>
-                <div class="upload-content">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                        <circle cx="8.5" cy="8.5" r="1.5"/>
-                        <polyline points="21 15 16 10 5 21"/>
-                    </svg>
-                    <p>Click or drag an image here to extract colors</p>
-                    <button class="primary-btn" onclick="document.getElementById('imageInput').click()">Browse Image</button>
+    <main>
+        <section class="hero-band">
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <h1>Extract colors from any image</h1>
+                    <p class="lead">Sample dominant palettes locally and pick precise values without uploading a pixel.</p>
+                    <div class="hero-actions">
+                        <button type="button" id="heroBrowseBtn" class="btn-primary">Browse image</button>
+                        <a href="https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk" class="btn-secondary" target="_blank" rel="noopener">Add to Chrome</a>
+                    </div>
                 </div>
-                <img id="imagePreview" class="image-preview" hidden>
+
+                <div class="workbench-frame" aria-label="Interactive color picker workbench">
+                    <div class="workbench-bar">
+                        <span class="workbench-title">Color picker</span>
+                        <div class="workbench-modes" role="group" aria-label="Visible tools">
+                            <button type="button" class="btn-quiet" data-web-preset="picker-only">Picker only</button>
+                            <button type="button" class="btn-quiet" data-web-preset="all">All panels</button>
+                        </div>
+                    </div>
+                    <div class="workbench-body">
+                        <div id="webPickerMount"></div>
+                        <div class="picker-readout-row">
+                            <code id="webColorOutput" class="picker-readout-val">#3478F6</code>
+                            <div class="picker-readout-actions">
+                                <button type="button" id="webSaveColorBtn" class="btn-quiet">Save</button>
+                                <button type="button" id="webCopyColorBtn" class="btn-quiet">Copy</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="workbench-modules" aria-label="Choose panels to display">
+                        <label class="mod-check">
+                            <input type="checkbox" data-web-module="recent" checked>
+                            <span>Recent</span>
+                        </label>
+                        <label class="mod-check">
+                            <input type="checkbox" data-web-module="palettes" checked>
+                            <span>Palettes</span>
+                        </label>
+                        <label class="mod-check">
+                            <input type="checkbox" data-web-module="extractor" checked>
+                            <span>Extractor</span>
+                        </label>
+                        <label class="mod-check">
+                            <input type="checkbox" data-web-module="contrast" checked>
+                            <span>Contrast</span>
+                        </label>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section class="results-section" id="resultsSection" hidden>
-            <div class="results-header">
-                <h2>Dominant Color Palette</h2>
-                <span id="colorCount">Analyzing...</span>
-            </div>
-            <div class="palette-grid" id="paletteGrid">
-                <!-- Color swatches will be injected here -->
+        <section id="extractor" class="section-block" data-web-section="extractor">
+            <div class="container">
+                <div class="section-head">
+                    <h2>Image palette extractor</h2>
+                    <p class="lead">Drop, browse, or paste an image from your clipboard. Analysis runs locally on a canvas.</p>
+                </div>
+
+                <div class="extractor-shell">
+                    <div class="extractor-top">
+                        <div class="extractor-stage">
+                            <div class="upload-area" id="uploadArea" tabindex="0" role="button" aria-label="Upload or drop an image to extract colors">
+                                <input type="file" id="imageInput" accept="image/png, image/jpeg, image/webp" hidden>
+                                <div class="upload-content" id="uploadContent">
+                                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                                        <polyline points="21 15 16 10 5 21"/>
+                                    </svg>
+                                    <p>Click, drag, or paste an image here</p>
+                                    <p class="upload-hint">PNG, JPEG, or WebP. Never leaves your device.</p>
+                                    <button type="button" id="browseImageBtn" class="btn-secondary">Select file</button>
+                                </div>
+                                <div class="preview-stage" id="previewStage" hidden></div>
+                            </div>
+
+                            <div class="samples-row" aria-label="Local sample images">
+                                <span class="samples-label">Try a local sample</span>
+                                <button type="button" class="btn-quiet" data-sample="coastal">Coastal dusk</button>
+                                <button type="button" class="btn-quiet" data-sample="moss">Cedar and moss</button>
+                                <button type="button" class="btn-quiet" data-sample="glaze">Studio glaze</button>
+                            </div>
+                        </div>
+
+                        <div class="extractor-controls">
+                            <div class="control-group">
+                                <span class="control-label">Color grouping</span>
+                                <div class="seg-row" role="group" aria-label="Quantization step">
+                                    <button type="button" class="btn-quiet" data-quantize="8">Fine</button>
+                                    <button type="button" class="btn-quiet is-active" data-quantize="16">Balanced</button>
+                                    <button type="button" class="btn-quiet" data-quantize="32">Broad</button>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <span class="control-label">Swatches returned</span>
+                                <div class="seg-row" role="group" aria-label="Maximum swatch count">
+                                    <button type="button" class="btn-quiet" data-limit="12">12</button>
+                                    <button type="button" class="btn-quiet is-active" data-limit="24">24</button>
+                                    <button type="button" class="btn-quiet" data-limit="48">48</button>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <span class="control-label">Sort order</span>
+                                <div class="seg-row" role="group" aria-label="Sort swatches by">
+                                    <button type="button" class="btn-quiet is-active" data-sort="frequency">Frequency</button>
+                                    <button type="button" class="btn-quiet" data-sort="luminance">Luminance</button>
+                                    <button type="button" class="btn-quiet" data-sort="hue">Hue</button>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <span class="control-label">Readout format</span>
+                                <div class="seg-row" role="group" aria-label="Swatch display format">
+                                    <button type="button" class="btn-quiet is-active" data-fmt="hex">Hex</button>
+                                    <button type="button" class="btn-quiet" data-fmt="rgb">RGB</button>
+                                    <button type="button" class="btn-quiet" data-fmt="hsl">HSL</button>
+                                </div>
+                            </div>
+
+                            <div class="controls-meta">
+                                <span id="colorCount" class="status-count">Waiting for image</span>
+                                <button type="button" id="clearImageBtn" class="btn-quiet" hidden>Clear image</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="palette-bar-wrap" id="paletteBarWrap" hidden>
+                        <div class="palette-bar" id="paletteBar" role="img" aria-label="Proportional color share across the image"></div>
+                    </div>
+
+                    <div class="palette-results" id="resultsSection" hidden>
+                        <div class="palette-grid" id="paletteGrid"></div>
+                    </div>
+
+                    <div class="export-panel" id="exportPanel" hidden>
+                        <div class="export-bar">
+                            <div class="seg-row" role="group" aria-label="Export format">
+                                <button type="button" class="btn-quiet is-active" data-export-tab="css">CSS variables</button>
+                                <button type="button" class="btn-quiet" data-export-tab="tailwind">Tailwind</button>
+                                <button type="button" class="btn-quiet" data-export-tab="json">JSON</button>
+                                <button type="button" class="btn-quiet" data-export-tab="svg">SVG swatches</button>
+                            </div>
+                            <div class="export-actions">
+                                <button type="button" id="copyExportBtn" class="btn-quiet">Copy export</button>
+                                <button type="button" id="downloadExportBtn" class="btn-quiet">Download</button>
+                            </div>
+                        </div>
+                        <pre class="export-code" id="exportCode"></pre>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section class="info-section">
-            <div class="info-card">
-                <h2>About Pixidrop</h2>
-                <p>Pixidrop is a sleek, offline-first Chrome extension designed for developers and designers. It allows you to pick colors from any website, extract a whole site's palette and export it as CSS variables or Tailwind config, check WCAG contrast, and manage custom palettes.</p>
-                
-                <h3>How it Works</h3>
-                <p>Once installed, click the extension icon or use a keyboard shortcut to open the picker. You can extract colors from web pages using the built-in EyeDropper tool, pin a floating color widget to your screen, and easily organize your favorite colors into palettes. The extension works entirely on your device with no data collection.</p>
-                
-                <h3>Keyboard Shortcuts</h3>
-                <ul class="shortcuts-list">
-                    <li><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> &mdash; Open Pixidrop</li>
-                    <li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> &mdash; Copy last picked color</li>
-                    <li><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd> &mdash; Quick pick (Open & activate EyeDropper)</li>
-                </ul>
-                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;"><em>Note: macOS users should use the <kbd>Cmd</kbd> key instead of <kbd>Ctrl</kbd> or <kbd>Alt</kbd>.</em></p>
-                
-                <h3>Open Source</h3>
-                <p>This project is proudly open source. You can view the code, report issues, or contribute on our <a href="https://github.com/Abinbn/Color-Pro" target="_blank">GitHub Repository</a>.</p>
+        <section id="panels" class="section-block section-block--band">
+            <div class="container">
+                <div class="section-head">
+                    <h2>Optional workspace panels</h2>
+                    <p class="lead">Toggle Recent, Palettes, Extractor, or Contrast in the top workbench to match the extension popup.</p>
+                </div>
+
+                <div id="panelsHiddenNote" class="panels-hidden-note" hidden>
+                    <span>Picker-only mode is active. Recent, palettes, extractor, and contrast panels are hidden.</span>
+                    <button type="button" id="restorePanelsBtn" class="btn-quiet">Show all panels</button>
+                </div>
+
+                <div class="panels-surface" id="panelsSurface">
+                    <div class="tool-panel" data-web-section="recent">
+                        <div class="tool-panel-head">
+                            <h3>Recent</h3>
+                            <button type="button" id="webClearRecentBtn" class="btn-quiet">Clear</button>
+                        </div>
+                        <div id="webRecentGrid" class="recent-grid"></div>
+                        <p id="webRecentEmpty" class="panel-empty">Commit a color or click Save above to build history.</p>
+                    </div>
+
+                    <div class="tool-panel" data-web-section="palettes">
+                        <div class="tool-panel-head">
+                            <h3>Palettes</h3>
+                        </div>
+                        <div class="palette-form">
+                            <input type="text" id="webPaletteName" class="text-input" placeholder="Palette name…" aria-label="New palette name" maxlength="32">
+                            <button type="button" id="webCreatePaletteBtn" class="btn-quiet">Create</button>
+                        </div>
+                        <div id="webPalettesList" class="saved-palettes"></div>
+                    </div>
+
+                    <div class="tool-panel" data-web-section="contrast">
+                        <div class="tool-panel-head">
+                            <h3>Contrast checker</h3>
+                            <button type="button" id="webContrastSwapBtn" class="btn-quiet">Swap</button>
+                        </div>
+                        <div class="contrast-row">
+                            <div class="contrast-slot">
+                                <span class="contrast-slot-label">Text</span>
+                                <div id="webContrastFgMount"></div>
+                            </div>
+                            <div class="contrast-slot">
+                                <span class="contrast-slot-label">Background</span>
+                                <div id="webContrastBgMount"></div>
+                            </div>
+                        </div>
+                        <div id="webContrastPreview" class="contrast-preview">
+                            <span class="contrast-preview-lg">Aa</span>
+                            <span class="contrast-preview-body">Body text rendered against the background</span>
+                        </div>
+                        <div class="contrast-metrics">
+                            <span id="webContrastRatio" class="contrast-ratio">12.40:1</span>
+                            <div id="webContrastBadges" class="wcag-badges"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="shortcuts" class="section-block">
+            <div class="container">
+                <div class="section-head">
+                    <h2>Keyboard shortcuts</h2>
+                    <p class="lead">Built for quick sampling inside Chrome without leaving the page you are inspecting.</p>
+                </div>
+
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Action</th>
+                            <th>Windows and Linux</th>
+                            <th>macOS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Open Pixidrop popup</td>
+                            <td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td>
+                            <td><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td>
+                        </tr>
+                        <tr>
+                            <td>Copy last picked color</td>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd></td>
+                            <td><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd></td>
+                        </tr>
+                        <tr>
+                            <td>Open popup and activate EyeDropper</td>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></td>
+                            <td><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <dl class="facts-grid">
+                    <div class="fact-item">
+                        <dt>Local by design</dt>
+                        <dd>Pixidrop runs offline with zero analytics, zero tracking scripts, and no external API requests. Saved colors stay in Chrome storage or your browser’s local storage.</dd>
+                    </div>
+                    <div class="fact-item">
+                        <dt>Minimal permissions</dt>
+                        <dd>The extension requests only storage, scripting, and activeTab so it can extract a page’s computed palette or pin a floating swatch when you click it.</dd>
+                    </div>
+                    <div class="fact-item">
+                        <dt>Configurable popup</dt>
+                        <dd>Open the panel switcher or Settings to show only the color picker, or enable Recent, Palettes, Page palette extractor, and Contrast checker individually.</dd>
+                    </div>
+                    <div class="fact-item">
+                        <dt>Open source</dt>
+                        <dd>Licensed under MIT. Inspect the extension source, report issues, or contribute on <a href="https://github.com/Abinbn/Color-Pro" target="_blank" rel="noopener">GitHub</a>.</dd>
+                    </div>
+                </dl>
             </div>
         </section>
     </main>
 
     <footer class="footer">
-        <div class="footer-content">
-            <p>&copy; 2026 Pixidrop by <a href="https://vawtech.in/" target="_blank">VAW Technologies</a> (Abinbn)</p>
+        <div class="container footer-content">
+            <p>&copy; 2026 Pixidrop by <a href="https://vawtech.in/" target="_blank" rel="noopener">VAW Technologies</a> (Abinbn)</p>
             <div class="footer-links">
-                <a href="privacy/">Privacy Policy</a>
-                <a href="terms/">Terms of Service</a>
+                <a href="./privacy/">Privacy Policy</a>
+                <a href="./terms/">Terms of Service</a>
+                <a href="https://github.com/Abinbn/Color-Pro" target="_blank" rel="noopener">GitHub</a>
+                <a href="https://chromewebstore.google.com/detail/color-picker-pro/impebaenajlpnpclnbmkckdibikelgfk" target="_blank" rel="noopener">Chrome Web Store</a>
             </div>
         </div>
     </footer>
 
-    <!-- Toast for copy notification -->
-    <div id="toast" class="toast">Copied to clipboard</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="script.js"></script>
+    <script src="./Extension/color-picker.js"></script>
+    <script src="./script.js"></script>
 </body>
 </html>
